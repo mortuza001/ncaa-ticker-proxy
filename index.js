@@ -50,7 +50,7 @@ function getQS(url, key) {
 
 // ✅ UPDATED: Added automatic defaults for groups and limit
 function buildScoreboardUrl(sport, league, dates, groups, limit = 300) {
-  const url = new URL(`https://site.web.api.espn.com/apis/site/v2/sports/${sport}/${league}/scoreboard`);
+  const url = new URL(`https://site.api.espn.com/apis/site/v2/sports/${sport}/${league}/scoreboard`);
   
   if (dates) {
     url.searchParams.set("dates", dates);
