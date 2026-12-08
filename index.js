@@ -289,54 +289,61 @@ async function handleScores(url) {
 
   const data = await res.json();
 
-  const games = (data.events || []).map(e => {
-    const c = e?.competitions?.[0];
-    const homeRaw = c?.competitors?.find(x => x.homeAway === "home");
-    const awayRaw = c?.competitors?.find(x => x.homeAway === "away");
-    const homeTeam = homeRaw?.team || {};
-    const awayTeam = awayRaw?.team || {};
+  const games = (data.events || [])
+    .map(e => {
+      const c = e?.competitions?.[0];
+      const homeRaw = c?.competitors?.find(x => x.homeAway === "home");
+      const awayRaw = c?.competitors?.find(x => x.homeAway === "away");
+      if (!homeRaw || !awayRaw) return null; // Skip stub/placeholder events without competitors
 
-    const status = c?.status?.type?.state || "pre";
-    const detail = c?.status?.type?.detail || "";
+      const homeTeam = homeRaw?.team || {};
+      const awayTeam = awayRaw?.team || {};
 
-    const startIsoUtc = e?.date || c?.date || "";
+      // Skip placeholder rows where ESPN hasn't populated either team
+      if (!homeTeam.abbreviation && !awayTeam.abbreviation && !homeTeam.id && !awayTeam.id) {
+        return null;
+      }
 
-    let clock = detail;
+      const status = c?.status?.type?.state || "pre";
+      const detail = c?.status?.type?.detail || "";
+      const startIsoUtc = e?.date || c?.date || "";
 
-    if (status === "pre" && isTbdClock(detail)) {
-      clock = detail;
-    }
-    else if (status === "pre" && startIsoUtc) {
-      const pretty = formatLocalFromUtcIso_DDMon_Time(startIsoUtc, tzOffset);
-      if (pretty) clock = pretty;
-    }
+      let clock = detail;
 
-    const gameObj = {
-      away: homeTeam.abbreviation || "",
-      home: awayTeam.abbreviation || "",
-      away_id: String(homeTeam.id || ""),
-      home_id: String(awayTeam.id || ""),
+      if (status === "pre" && isTbdClock(detail)) {
+        clock = detail;
+      } else if (status === "pre" && startIsoUtc) {
+        const pretty = formatLocalFromUtcIso_DDMon_Time(startIsoUtc, tzOffset);
+        if (pretty) clock = pretty;
+      }
 
-      away_logoId: extractLogoIdFromTeam(homeTeam),
-      home_logoId: extractLogoIdFromTeam(awayTeam),
+      const gameObj = {
+        away: homeTeam.abbreviation || pickShortTeamName(homeTeam).slice(0, 4).toUpperCase(),
+        home: awayTeam.abbreviation || pickShortTeamName(awayTeam).slice(0, 4).toUpperCase(),
+        away_id: String(homeTeam.id || ""),
+        home_id: String(awayTeam.id || ""),
 
-      away_short: pickShortTeamName(homeTeam),
-      home_short: pickShortTeamName(awayTeam),
+        away_logoId: extractLogoIdFromTeam(homeTeam),
+        home_logoId: extractLogoIdFromTeam(awayTeam),
 
-      away_score: homeRaw?.score || "0",
-      home_score: awayRaw?.score || "0",
+        away_short: pickShortTeamName(homeTeam),
+        home_short: pickShortTeamName(awayTeam),
 
-      clock,
-      status
-    };
+        away_score: homeRaw?.score || "0",
+        home_score: awayRaw?.score || "0",
 
-    if (status === "in" || status === "post") {
-      const lastScorer = extractNcaaScorers(sport, c, homeRaw, awayRaw);
-      if (lastScorer) gameObj.last_scorer = lastScorer;
-    }
+        clock,
+        status
+      };
 
-    return gameObj;
-  });
+      if (status === "in" || status === "post") {
+        const lastScorer = extractNcaaScorers(sport, c, homeRaw, awayRaw);
+        if (lastScorer) gameObj.last_scorer = lastScorer;
+      }
+
+      return gameObj;
+    })
+    .filter(Boolean);
 
   return json(games, 200, "public, s-maxage=10");
 }
